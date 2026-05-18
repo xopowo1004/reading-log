@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#F5EFE6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="독서록">
+<meta name="description" content="나만의 모바일 독서록 앱">
+<title>📚 독서록</title>
+
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ivory: { 50: '#FDFAF5', 100: '#F5EFE6', 200: '#EDE0CC', 300: '#DEC9A8', 400: '#C9A97A', 500: '#B08850' },
+          wood: { 100: '#EDD9C0', 200: '#D4A97A', 300: '#B07D4A', 400: '#8B5E33', 500: '#6B4226' },
+          sage: { 100: '#D4DDD4', 200: '#A8BBA8', 300: '#7C9A7C', 400: '#5A7D5A', 500: '#3D5E3D' },
+          warm: { 50: '#FFF8F0', 100: '#FEF0DC', 200: '#FDD9A8', 300: '#FCC06A', 400: '#F9A03C' },
+        },
+        fontFamily: {
+          serif: ['Noto Serif KR', 'serif'],
+          sans: ['Noto Sans KR', 'sans-serif'],
+        },
+      }
+    }
+  }
+</script>
+
+<style>
+  * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background-color: #F5EFE6;
+    min-height: 100dvh;
+    overscroll-behavior: none;
+  }
+  .font-serif-kr { font-family: 'Noto Serif KR', serif; }
+
+  /* Paper texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Screen transitions */
+  .screen { display: none; position: relative; z-index: 1; }
+  .screen.active { display: block; }
+
+  /* Slide up animation */
+  @keyframes slideUp {
+    from { transform: translateY(30px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes scaleIn {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .animate-slideUp { animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+  .animate-fadeIn { animation: fadeIn 0.3s ease forwards; }
+  .animate-scaleIn { animation: scaleIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+
+  /* Custom toggle switch */
+  .toggle-switch { position: relative; width: 56px; height: 30px; }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute; inset: 0;
+    background: #DEC9A8; border-radius: 30px;
+    cursor: pointer; transition: all 0.3s ease;
+  }
+  .toggle-slider::before {
+    content: ''; position: absolute;
+    height: 22px; width: 22px;
+    left: 4px; bottom: 4px;
+    background: white; border-radius: 50%;
+    transition: all 0.3s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+  }
+  input:checked + .toggle-slider { background: #7C9A7C; }
+  input:checked + .toggle-slider::before { transform: translateX(26px); }
+
+  /* Card styles */
+  .book-card {
+    background: rgba(255,255,255,0.75);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(222,201,168,0.5);
+    border-radius: 16px;
+    transition: all 0.2s ease;
+  }
+  .book-card:active { transform: scale(0.98); }
+
+  /* Profile card */
+  .profile-card {
+    background: rgba(255,255,255,0.7);
+    backdrop-filter: blur(8px);
+    border: 2px solid rgba(222,201,168,0.4);
+    border-radius: 20px;
+    transition: all 0.2s ease;
+  }
+  .profile-card:active { transform: scale(0.97); background: rgba(255,255,255,0.9); }
+  .profile-card.selected { border-color: #B07D4A; background: rgba(255,248,240,0.9); }
+
+  /* Input styles */
+  .book-input {
+    background: rgba(255,255,255,0.8);
+    border: 1.5px solid #DEC9A8;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 16px;
+    width: 100%;
+    outline: none;
+    transition: all 0.2s ease;
+    font-family: 'Noto Sans KR', sans-serif;
+    color: #4A3728;
+  }
+  .book-input:focus {
+    border-color: #B07D4A;
+    background: rgba(255,255,255,0.95);
+    box-shadow: 0 0 0 3px rgba(176,125,74,0.15);
+  }
+  .book-input::placeholder { color: #C9A97A; }
+
+  /* Bottom nav */
+  .bottom-nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(245,239,230,0.95);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(222,201,168,0.5);
+    padding-bottom: env(safe-area-inset-bottom);
+    z-index: 100;
+  }
+
+  /* Status tag */
+  .tag-reading {
+    background: linear-gradient(135deg, #FEF0DC, #FCC06A);
+    color: #8B5E33;
+    border: 1px solid #FCC06A;
+  }
+  .tag-done {
+    background: linear-gradient(135deg, #D4DDD4, #7C9A7C);
+    color: #2D4A2D;
+    border: 1px solid #7C9A7C;
+  }
+
+  /* Primary button */
+  .btn-primary {
+    background: linear-gradient(135deg, #B07D4A, #8B5E33);
+    color: white;
+    border-radius: 14px;
+    padding: 16px;
+    font-size: 16px;
+    font-weight: 600;
+    width: 100%;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 15px rgba(176,125,74,0.3);
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .btn-primary:active { transform: scale(0.97); box-shadow: 0 2px 8px rgba(176,125,74,0.2); }
+
+  .btn-secondary {
+    background: rgba(255,255,255,0.7);
+    color: #8B5E33;
+    border-radius: 14px;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 500;
+    width: 100%;
+    border: 1.5px solid #DEC9A8;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: 'Noto Sans KR', sans-serif;
+  }
+  .btn-secondary:active { transform: scale(0.97); background: rgba(255,255,255,0.9); }
+
+  /* Decorative line */
+  .deco-line {
+    height: 1px;
+    background: linear-gradient(to right, transparent, #DEC9A8, transparent);
+  }
+
+  /* Modal overlay */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(74,55,40,0.4);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-sheet {
+    background: #FAF5EE;
+    border-radius: 24px 24px 0 0;
+    width: 100%;
+    max-width: 480px;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
+    animation: slideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  /* Scroll */
+  .scroll-area {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  ::-webkit-scrollbar { display: none; }
+
+  /* Loading dots */
+  @keyframes bounce { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #B07D4A; animation: bounce 1.4s infinite ease-in-out; }
+  .dot:nth-child(1) { animation-delay: -0.32s; }
+  .dot:nth-child(2) { animation-delay: -0.16s; }
+
+  /* Empty state illustration */
+  .empty-book { font-size: 64px; animation: fadeIn 0.5s ease; }
+  
+  /* Search bar */
+  .search-wrap { position: relative; }
+  .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #C9A97A; pointer-events: none; }
+
+  /* Delete button */
+  .btn-delete { color: #E07070; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid #F0C0C0; background: rgba(255,240,240,0.6); }
+  .btn-delete:active { background: rgba(255,200,200,0.8); }
+
+  /* Stats pill */
+  .stat-pill {
+    background: rgba(255,255,255,0.7);
+    border: 1px solid rgba(222,201,168,0.5);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: #8B5E33;
+    font-weight: 500;
+  }
+
+  /* Page content padding for bottom nav */
+  .page-content { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+</style>
+</head>
+<body>
+
+<!-- ==================== SCREEN 1: PROFILE SELECT ==================== -->
+<div id="screen-profile" class="screen active min-h-dvh flex flex-col">
+  <div class="flex-1 flex flex-col px-5 pt-16 pb-8">
+    <!-- Header -->
+    <div class="text-center mb-10 animate-fadeIn">
+      <div class="text-5xl mb-4">📚</div>
+      <h1 class="font-serif-kr text-3xl font-bold text-amber-900 mb-2">독서록</h1>
+      <p class="text-sm text-amber-700/70 font-light">나만의 독서 기록장</p>
+    </div>
+
+    <div class="deco-line mb-8"></div>
+
+    <!-- Profile list -->
+    <div class="mb-6">
+      <p class="text-xs text-amber-700/60 font-medium uppercase tracking-widest mb-4 text-center">프로필 선택</p>
+      <div id="profile-list" class="space-y-3 animate-slideUp scroll-area max-h-[45vh]">
+        <!-- populated by JS -->
+      </div>
+    </div>
+
+    <!-- Add profile button -->
+    <div class="mt-auto animate-slideUp" style="animation-delay:0.1s">
+      <button onclick="showAddProfileModal()" class="btn-secondary">
+        + 새 프로필 만들기
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SCREEN 2: MAIN (LIST) ==================== -->
+<div id="screen-main" class="screen min-h-dvh">
+  <!-- Header -->
+  <div class="bg-ivory-100/80 backdrop-blur-md sticky top-0 z-10 border-b border-ivory-200/50">
+    <div class="px-5 pt-12 pb-3">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <p class="text-xs text-amber-700/50 font-medium">현재 프로필</p>
+          <h2 id="main-profile-name" class="font-serif-kr text-lg font-bold text-amber-900">독서가</h2>
+        </div>
+        <button onclick="showProfileSwitchModal()" class="flex items-center gap-2 bg-white/70 border border-ivory-300 rounded-full px-3 py-2 text-xs text-amber-800 font-medium">
+          <span>👤</span> 전환
+        </button>
+      </div>
+      <!-- Stats -->
+      <div class="flex gap-2 mb-3" id="stats-row">
+        <!-- populated by JS -->
+      </div>
+      <!-- Search -->
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" class="book-input" style="padding-left:42px; font-size:15px;" placeholder="책 제목 또는 작가 이름 검색…" oninput="filterBooks()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Book list -->
+  <div class="page-content px-5 pt-4">
+    <div id="book-list" class="space-y-3">
+      <!-- populated by JS -->
+    </div>
+    <div id="empty-state" class="hidden text-center py-16">
+      <div class="empty-book">📖</div>
+      <p class="font-serif-kr text-lg text-amber-800/60 mt-4">아직 기록된 책이 없어요</p>
+      <p class="text-sm text-amber-700/40 mt-1">아래 + 버튼으로 첫 책을 추가해보세요</p>
+    </div>
+    <div id="no-result" class="hidden text-center py-16">
+      <div class="empty-book">🔍</div>
+      <p class="font-serif-kr text-lg text-amber-800/60 mt-4">검색 결과가 없어요</p>
+    </div>
+  </div>
+
+  <!-- Bottom nav -->
+  <nav class="bottom-nav">
+    <div class="flex items-center justify-around py-2 px-4">
+      <button class="flex flex-col items-center gap-1 text-amber-800 py-2 px-4" onclick="showScreen('main')">
+        <span class="text-xl">📚</span>
+        <span class="text-xs font-medium">독서록</span>
+      </button>
+      <button onclick="showAddBookModal()" class="bg-gradient-to-br from-wood-300 to-wood-400 text-white rounded-full w-14 h-14 flex items-center justify-center shadow-lg text-2xl -mt-6 border-4 border-ivory-100">
+        +
+      </button>
+      <button class="flex flex-col items-center gap-1 text-amber-700/50 py-2 px-4" onclick="showProfileSwitchModal()">
+        <span class="text-xl">👤</span>
+        <span class="text-xs font-medium">프로필</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<!-- ==================== SCREEN 3: ADD BOOK ==================== -->
+<!-- handled via modal -->
+
+<!-- ==================== MODALS ==================== -->
+
+<!-- Add Profile Modal -->
+<div id="modal-add-profile" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="w-10 h-1 bg-amber-300/50 rounded-full mx-auto mb-6"></div>
+    <h3 class="font-serif-kr text-xl font-bold text-amber-900 mb-6 text-center">새 프로필 만들기</h3>
+    <div class="space-y-4">
+      <!-- Emoji picker -->
+      <div>
+        <p class="text-sm text-amber-700/70 mb-2 font-medium">프로필 아이콘</p>
+        <div class="flex flex-wrap gap-2" id="emoji-picker">
+          <!-- emojis by JS -->
+        </div>
+      </div>
+      <div>
+        <p class="text-sm text-amber-700/70 mb-2 font-medium">이름</p>
+        <input type="text" id="new-profile-name" class="book-input" placeholder="예: 나의 독서록, 민지의 책장…" maxlength="20">
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeModal('modal-add-profile')" class="btn-secondary">취소</button>
+        <button onclick="createProfile()" class="btn-primary">✨ 만들기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Book Modal -->
+<div id="modal-add-book" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="w-10 h-1 bg-amber-300/50 rounded-full mx-auto mb-6"></div>
+    <h3 class="font-serif-kr text-xl font-bold text-amber-900 mb-6 text-center">새 책 기록하기</h3>
+    <div class="space-y-4">
+      <div>
+        <p class="text-sm text-amber-700/70 mb-2 font-medium">📖 책 제목</p>
+        <input type="text" id="book-title" class="book-input" placeholder="책 제목을 입력하세요" maxlength="60">
+      </div>
+      <div>
+        <p class="text-sm text-amber-700/70 mb-2 font-medium">✍️ 작가 이름</p>
+        <input type="text" id="book-author" class="book-input" placeholder="작가 이름을 입력하세요" maxlength="40">
+      </div>
+      <div class="flex items-center justify-between bg-white/60 rounded-2xl p-4 border border-ivory-200">
+        <div>
+          <p class="font-medium text-amber-900 text-sm">독서 완료</p>
+          <p id="toggle-label" class="text-xs text-amber-700/60 mt-0.5">읽는 중</p>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="book-done" onchange="updateToggleLabel()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeModal('modal-add-book')" class="btn-secondary">취소</button>
+        <button onclick="saveBook()" class="btn-primary">📚 저장하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Book Modal -->
+<div id="modal-edit-book" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="w-10 h-1 bg-amber-300/50 rounded-full mx-auto mb-6"></div>
+    <h3 class="font-serif-kr text-xl font-bold text-amber-900 mb-6 text-center">책 수정하기</h3>
+    <div class="space-y-4">
+      <input type="hidden" id="edit-book-id">
+      <div>
+        <p class="text-sm text-amber-700/70 mb-2 font-medium">📖 책 제목</p>
+        <input type="text" id="edit-book-title" class="book-input" placeholder="책 제목" maxlength="60">
+      </div>
+      <div>
+        <p class="text-sm text-amber-700/70 mb-2 font-medium">✍️ 작가 이름</p>
+        <input type="text" id="edit-book-author" class="book-input" placeholder="작가 이름" maxlength="40">
+      </div>
+      <div class="flex items-center justify-between bg-white/60 rounded-2xl p-4 border border-ivory-200">
+        <div>
+          <p class="font-medium text-amber-900 text-sm">독서 완료</p>
+          <p id="edit-toggle-label" class="text-xs text-amber-700/60 mt-0.5">읽는 중</p>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="edit-book-done" onchange="updateEditToggleLabel()">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="flex gap-3 pt-2">
+        <button onclick="closeModal('modal-edit-book')" class="btn-secondary">취소</button>
+        <button onclick="updateBook()" class="btn-primary">✏️ 수정 완료</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Profile Switch Modal -->
+<div id="modal-switch-profile" class="modal-overlay">
+  <div class="modal-sheet">
+    <div class="w-10 h-1 bg-amber-300/50 rounded-full mx-auto mb-6"></div>
+    <h3 class="font-serif-kr text-xl font-bold text-amber-900 mb-4 text-center">프로필 전환</h3>
+    <div id="switch-profile-list" class="space-y-2 mb-4 scroll-area max-h-[40vh]">
+      <!-- populated by JS -->
+    </div>
+    <div class="deco-line mb-4"></div>
+    <button onclick="closeModal('modal-switch-profile'); showAddProfileModal();" class="btn-secondary">+ 새 프로필 만들기</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 z-[300] pointer-events-none transition-all duration-300 opacity-0">
+  <div class="bg-amber-900 text-white px-5 py-3 rounded-2xl text-sm font-medium shadow-lg whitespace-nowrap"></div>
+</div>
+
+<script>
+// ==================== PWA MANIFEST (inline) ====================
+const manifestData = {
+  name: "독서록 - 나만의 책 기록장",
+  short_name: "독서록",
+  description: "나만의 모바일 독서 기록 앱",
+  start_url: "./",
+  display: "standalone",
+  background_color: "#F5EFE6",
+  theme_color: "#F5EFE6",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%23F5EFE6'/><text y='130' x='96' font-size='120' text-anchor='middle'>📚</text></svg>", sizes: "192x192", type: "image/svg+xml" },
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%23F5EFE6'/><text y='360' x='256' font-size='320' text-anchor='middle'>📚</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+  ]
+};
+const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+const manifestURL = URL.createObjectURL(manifestBlob);
+const linkEl = document.createElement('link');
+linkEl.rel = 'manifest'; linkEl.href = manifestURL;
+document.head.appendChild(linkEl);
+
+// ==================== SERVICE WORKER (inline) ====================
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'reading-log-v1';
+    self.addEventListener('install', e => {
+      self.skipWaiting();
+      e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html'])));
+    });
+    self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
+    self.addEventListener('fetch', e => {
+      e.respondWith(
+        caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match('./index.html')))
+      );
+    });
+  `;
+  const swBlob = new Blob([swCode], { type: 'application/javascript' });
+  const swURL = URL.createObjectURL(swBlob);
+  navigator.serviceWorker.register(swURL).catch(() => {});
+}
+
+// ==================== STATE ====================
+let currentProfileId = null;
+let allBooks = [];
+let profiles = [];
+let selectedEmoji = '📚';
+
+const EMOJIS = ['📚','📖','🌸','🌿','☕','🦋','🌙','⭐','🍀','🎨','🌻','🎵','🦊','🐻','🌈'];
+
+// ==================== STORAGE ====================
+function saveProfiles() { localStorage.setItem('reading_profiles', JSON.stringify(profiles)); }
+function loadProfiles() {
+  const d = localStorage.getItem('reading_profiles');
+  profiles = d ? JSON.parse(d) : [];
+}
+function saveBooks() {
+  if (!currentProfileId) return;
+  localStorage.setItem(`reading_books_${currentProfileId}`, JSON.stringify(allBooks));
+}
+function loadBooks() {
+  if (!currentProfileId) return;
+  const d = localStorage.getItem(`reading_books_${currentProfileId}`);
+  allBooks = d ? JSON.parse(d) : [];
+}
+
+// ==================== PROFILE SCREEN ====================
+function renderProfileList() {
+  const list = document.getElementById('profile-list');
+  list.innerHTML = '';
+  if (profiles.length === 0) {
+    list.innerHTML = `<p class="text-center text-amber-700/40 text-sm py-4">아직 프로필이 없어요</p>`;
+    return;
+  }
+  profiles.forEach((p, i) => {
+    const bookCount = JSON.parse(localStorage.getItem(`reading_books_${p.id}`) || '[]').length;
+    const doneCount = JSON.parse(localStorage.getItem(`reading_books_${p.id}`) || '[]').filter(b=>b.done).length;
+    const div = document.createElement('div');
+    div.className = 'profile-card p-4 flex items-center gap-4 cursor-pointer';
+    div.style.animationDelay = `${i * 0.05}s`;
+    div.innerHTML = `
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-ivory-200 to-ivory-300 flex items-center justify-center text-2xl border border-ivory-300/50 shadow-sm flex-shrink-0">
+        ${p.emoji}
+      </div>
+      <div class="flex-1 min-w-0">
+        <p class="font-serif-kr font-bold text-amber-900 text-base truncate">${escapeHtml(p.name)}</p>
+        <p class="text-xs text-amber-700/50 mt-0.5">${bookCount}권 기록 · 완독 ${doneCount}권</p>
+      </div>
+      <div class="text-amber-400 text-lg">›</div>
+    `;
+    div.onclick = () => selectProfile(p.id);
+    list.appendChild(div);
+  });
+}
+
+function selectProfile(id) {
+  currentProfileId = id;
+  loadBooks();
+  const p = profiles.find(x => x.id === id);
+  document.getElementById('main-profile-name').textContent = `${p.emoji} ${p.name}`;
+  showScreen('main');
+  renderBookList();
+  updateStats();
+}
+
+// ==================== PROFILE MODAL ====================
+function showAddProfileModal() {
+  selectedEmoji = '📚';
+  document.getElementById('new-profile-name').value = '';
+  renderEmojiPicker();
+  openModal('modal-add-profile');
+  setTimeout(() => document.getElementById('new-profile-name').focus(), 400);
+}
+
+function renderEmojiPicker() {
+  const picker = document.getElementById('emoji-picker');
+  picker.innerHTML = '';
+  EMOJIS.forEach(e => {
+    const btn = document.createElement('button');
+    btn.className = `w-11 h-11 rounded-xl text-xl transition-all ${e === selectedEmoji ? 'bg-amber-200 border-2 border-amber-500 scale-110' : 'bg-white/60 border border-ivory-200'}`;
+    btn.textContent = e;
+    btn.onclick = () => { selectedEmoji = e; renderEmojiPicker(); };
+    picker.appendChild(btn);
+  });
+}
+
+function createProfile() {
+  const name = document.getElementById('new-profile-name').value.trim();
+  if (!name) { showToast('이름을 입력해주세요 ✏️'); return; }
+  const id = `profile_${Date.now()}`;
+  profiles.push({ id, name, emoji: selectedEmoji, createdAt: new Date().toISOString() });
+  saveProfiles();
+  closeModal('modal-add-profile');
+  renderProfileList();
+  showToast(`${selectedEmoji} ${name} 프로필이 만들어졌어요!`);
+}
+
+// ==================== PROFILE SWITCH ====================
+function showProfileSwitchModal() {
+  const list = document.getElementById('switch-profile-list');
+  list.innerHTML = '';
+  profiles.forEach(p => {
+    const bookCount = JSON.parse(localStorage.getItem(`reading_books_${p.id}`) || '[]').length;
+    const div = document.createElement('div');
+    const isActive = p.id === currentProfileId;
+    div.className = `flex items-center gap-3 p-3 rounded-2xl cursor-pointer transition-all ${isActive ? 'bg-amber-100 border-2 border-amber-400' : 'bg-white/50 border border-ivory-200'}`;
+    div.innerHTML = `
+      <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-ivory-200 to-ivory-300 flex items-center justify-center text-xl flex-shrink-0">${p.emoji}</div>
+      <div class="flex-1">
+        <p class="font-semibold text-amber-900 text-sm">${escapeHtml(p.name)}</p>
+        <p class="text-xs text-amber-700/50">${bookCount}권 기록됨</p>
+      </div>
+      ${isActive ? '<span class="text-amber-500 text-sm font-bold">현재</span>' : '<span class="text-amber-400">›</span>'}
+    `;
+    if (!isActive) div.onclick = () => { closeModal('modal-switch-profile'); selectProfile(p.id); showToast(`${p.emoji} ${p.name}으로 전환했어요`); };
+    list.appendChild(div);
+
+    // Long press to delete (non-active)
+    if (!isActive) {
+      let timer;
+      div.addEventListener('touchstart', () => { timer = setTimeout(() => confirmDeleteProfile(p), 700); }, { passive: true });
+      div.addEventListener('touchend', () => clearTimeout(timer));
+      div.addEventListener('touchmove', () => clearTimeout(timer), { passive: true });
+    }
+  });
+  openModal('modal-switch-profile');
+}
+
+function confirmDeleteProfile(p) {
+  if (confirm(`"${p.name}" 프로필과 모든 독서 기록을 삭제할까요?\n이 작업은 되돌릴 수 없어요.`)) {
+    localStorage.removeItem(`reading_books_${p.id}`);
+    profiles = profiles.filter(x => x.id !== p.id);
+    saveProfiles();
+    closeModal('modal-switch-profile');
+    renderProfileList();
+    showToast('프로필이 삭제되었어요');
+  }
+}
+
+// ==================== BOOK MANAGEMENT ====================
+function showAddBookModal() {
+  document.getElementById('book-title').value = '';
+  document.getElementById('book-author').value = '';
+  document.getElementById('book-done').checked = false;
+  document.getElementById('toggle-label').textContent = '읽는 중';
+  openModal('modal-add-book');
+  setTimeout(() => document.getElementById('book-title').focus(), 400);
+}
+
+function updateToggleLabel() {
+  const done = document.getElementById('book-done').checked;
+  document.getElementById('toggle-label').textContent = done ? '완독 ✅' : '읽는 중 📖';
+}
+function updateEditToggleLabel() {
+  const done = document.getElementById('edit-book-done').checked;
+  document.getElementById('edit-toggle-label').textContent = done ? '완독 ✅' : '읽는 중 📖';
+}
+
+function saveBook() {
+  const title = document.getElementById('book-title').value.trim();
+  const author = document.getElementById('book-author').value.trim();
+  const done = document.getElementById('book-done').checked;
+  if (!title) { showToast('책 제목을 입력해주세요 📖'); return; }
+  if (!author) { showToast('작가 이름을 입력해주세요 ✍️'); return; }
+  const book = { id: Date.now(), title, author, done, createdAt: new Date().toISOString() };
+  allBooks.unshift(book);
+  saveBooks();
+  closeModal('modal-add-book');
+  renderBookList();
+  updateStats();
+  showToast(`"${title}" 기록 완료! 📚`);
+}
+
+function deleteBook(id) {
+  if (!confirm('이 책을 삭제할까요?')) return;
+  allBooks = allBooks.filter(b => b.id !== id);
+  saveBooks();
+  renderBookList();
+  updateStats();
+  showToast('삭제되었어요 🗑️');
+}
+
+function openEditModal(id) {
+  const b = allBooks.find(b => b.id === id);
+  if (!b) return;
+  document.getElementById('edit-book-id').value = id;
+  document.getElementById('edit-book-title').value = b.title;
+  document.getElementById('edit-book-author').value = b.author;
+  document.getElementById('edit-book-done').checked = b.done;
+  document.getElementById('edit-toggle-label').textContent = b.done ? '완독 ✅' : '읽는 중 📖';
+  openModal('modal-edit-book');
+}
+
+function updateBook() {
+  const id = parseInt(document.getElementById('edit-book-id').value);
+  const title = document.getElementById('edit-book-title').value.trim();
+  const author = document.getElementById('edit-book-author').value.trim();
+  const done = document.getElementById('edit-book-done').checked;
+  if (!title) { showToast('책 제목을 입력해주세요 📖'); return; }
+  if (!author) { showToast('작가 이름을 입력해주세요 ✍️'); return; }
+  const idx = allBooks.findIndex(b => b.id === id);
+  if (idx !== -1) { allBooks[idx] = { ...allBooks[idx], title, author, done }; }
+  saveBooks();
+  closeModal('modal-edit-book');
+  renderBookList();
+  updateStats();
+  showToast('수정되었어요 ✏️');
+}
+
+function toggleDone(id) {
+  const idx = allBooks.findIndex(b => b.id === id);
+  if (idx !== -1) {
+    allBooks[idx].done = !allBooks[idx].done;
+    saveBooks();
+    renderBookList();
+    updateStats();
+    showToast(allBooks[idx].done ? '완독 처리했어요! 🎉' : '다시 읽는 중으로 변경했어요 📖');
+  }
+}
+
+// ==================== RENDER BOOKS ====================
+function renderBookList(books = null) {
+  const query = document.getElementById('search-input')?.value.trim().toLowerCase() || '';
+  let list = books || allBooks;
+  
+  if (query) {
+    list = list.filter(b =>
+      b.title.toLowerCase().includes(query) ||
+      b.author.toLowerCase().includes(query)
+    );
+  }
+
+  const container = document.getElementById('book-list');
+  const emptyState = document.getElementById('empty-state');
+  const noResult = document.getElementById('no-result');
+  
+  container.innerHTML = '';
+  emptyState.classList.add('hidden');
+  noResult.classList.add('hidden');
+
+  if (allBooks.length === 0) {
+    emptyState.classList.remove('hidden');
+    return;
+  }
+  if (list.length === 0 && query) {
+    noResult.classList.remove('hidden');
+    return;
+  }
+
+  list.forEach((book, i) => {
+    const div = document.createElement('div');
+    div.className = 'book-card p-4 animate-fadeIn';
+    div.style.animationDelay = `${Math.min(i * 0.04, 0.3)}s`;
+    div.style.opacity = '0';
+    
+    const dateStr = new Date(book.createdAt).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+    
+    div.innerHTML = `
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-14 rounded-lg bg-gradient-to-b from-ivory-200 to-ivory-300 border border-ivory-300/60 flex items-center justify-center text-lg flex-shrink-0 shadow-sm">
+          ${book.done ? '📗' : '📘'}
+        </div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex-1 min-w-0">
+              <p class="font-serif-kr font-bold text-amber-900 leading-tight text-[15px] line-clamp-2">${escapeHtml(book.title)}</p>
+              <p class="text-xs text-amber-700/60 mt-1">${escapeHtml(book.author)}</p>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded-full font-medium flex-shrink-0 ${book.done ? 'tag-done' : 'tag-reading'}">
+              ${book.done ? '✅ 완독' : '📖 읽는 중'}
+            </span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <span class="text-xs text-amber-700/40">${dateStr} 기록</span>
+            <div class="flex gap-2">
+              <button onclick="toggleDone(${book.id})" class="text-xs text-amber-700/60 px-2 py-1 rounded-lg border border-ivory-200 bg-white/50">
+                ${book.done ? '↩ 되돌리기' : '✅ 완독'}
+              </button>
+              <button onclick="openEditModal(${book.id})" class="text-xs text-amber-700/60 px-2 py-1 rounded-lg border border-ivory-200 bg-white/50">✏️</button>
+              <button onclick="deleteBook(${book.id})" class="btn-delete">🗑</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function filterBooks() { renderBookList(); }
+
+function updateStats() {
+  const total = allBooks.length;
+  const done = allBooks.filter(b => b.done).length;
+  const reading = total - done;
+  const statsRow = document.getElementById('stats-row');
+  statsRow.innerHTML = `
+    <div class="stat-pill">전체 ${total}권</div>
+    <div class="stat-pill">완독 ${done}권</div>
+    <div class="stat-pill">읽는 중 ${reading}권</div>
+  `;
+}
+
+// ==================== SCREEN MANAGEMENT ====================
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${name}`).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ==================== MODAL MANAGEMENT ====================
+function openModal(id) {
+  const modal = document.getElementById(id);
+  modal.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+  document.body.style.overflow = '';
+}
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) closeModal(m.id); });
+});
+
+// ==================== TOAST ====================
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.querySelector('div').textContent = msg;
+  toast.style.opacity = '1';
+  toast.style.transform = 'translateX(-50%) translateY(0)';
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateX(-50%) translateY(-10px)';
+  }, 2200);
+}
+
+// ==================== UTIL ====================
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ==================== INIT ====================
+function init() {
+  loadProfiles();
+  renderProfileList();
+  renderEmojiPicker();
+
+  // Auto-select if only one profile
+  if (profiles.length === 1) {
+    selectProfile(profiles[0].id);
+  }
+}
+
+// Keyboard handling
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    if (document.getElementById('modal-add-book').classList.contains('active')) saveBook();
+    if (document.getElementById('modal-add-profile').classList.contains('active')) createProfile();
+    if (document.getElementById('modal-edit-book').classList.contains('active')) updateBook();
+  }
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.modal-overlay.active').forEach(m => closeModal(m.id));
+  }
+});
+
+init();
+</script>
+</body>
+</html>
